@@ -84,13 +84,13 @@ async function finish(reason){
  const answers={};S.qs.forEach(q=>answers[q.id]=q.ans);
  const mins=Math.round((Math.min(Date.now(),S.end)-S.start)/600)/100;
  show("s-end");$("s-end").innerHTML="<h1>Тест завершён</h1><p class='small'>Причина: "+reason+". Отправляю результат...</p>";
- let score,total=S.qs.length;
+ let score,grade,total=S.qs.length;
  if(CFG.SERVER){
   const r=await post({action:"finish",fio:S.fio,grp:S.grp,answers,minutes:mins,exits:S.exits,reason});
   if(!r||!r.ok){$("s-end").innerHTML="<h1>Тест завершён</h1><p style='color:#c00'>Результат не отправился. Не закрывай страницу: сделай скриншот и покажи преподавателю.</p>";return}
-  score=r.score;
- }else{score=S.qs.filter(q=>q.ans&&q.ans===window.DEMO_KEY[q.id]).length}
- $("s-end").innerHTML="<h1>Тест завершён</h1><p>Результат: <b>"+score+" из "+total+"</b></p><p class='small'>Причина завершения: "+reason+"."+(CFG.SERVER?" Результат передан преподавателю.":" Это пробная версия: результат никуда не отправляется.")+"</p>";
+  score=r.score;const pc0=score/total;grade=r.grade||(pc0>=0.9?5:pc0>=0.75?4:pc0>=0.6?3:2);
+ }else{score=S.qs.filter(q=>q.ans&&q.ans===window.DEMO_KEY[q.id]).length;const pc=score/total;grade=pc>=0.9?5:pc>=0.75?4:pc>=0.6?3:2}
+ $("s-end").innerHTML="<h1>Тест завершён</h1><p>Твоя оценка: <b style='font-size:1.6em'>"+grade+"</b></p><p class='small'>Причина завершения: "+reason+"."+(CFG.SERVER?" Результат передан преподавателю.":" Это пробная версия: результат никуда не отправляется.")+"</p>";
  if(!CFG.SERVER){const bt=document.createElement("button");bt.textContent="Пройти заново";bt.onclick=()=>{localStorage.removeItem(KEY);location.reload()};$("s-end").appendChild(bt)}
 }
 function exitEvent(why){
