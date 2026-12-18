@@ -108,6 +108,7 @@ document.addEventListener("visibilitychange",()=>{
  if(S&&!S.done){
   if(Date.now()>=S.end){finish("время вышло");return}
   run();exitEvent("перезагрузка или повторный вход");
+ }else if(S&&S.done&&CFG.SERVER){localStorage.removeItem(KEY);S=null;
  }else if(S&&S.done){show("s-end");$("s-end").innerHTML="<h1>Попытка уже использована</h1><p class='small'>Обратись к преподавателю.</p>";
   if(!CFG.SERVER){const bt=document.createElement("button");bt.textContent="Пройти заново (пробная версия)";bt.onclick=()=>{localStorage.removeItem(KEY);location.reload()};$("s-end").appendChild(bt)}}
 })();
