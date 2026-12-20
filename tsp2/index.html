@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Тест по тактико-специальной подготовке</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f3f5f9;color:#1b2430}
+.w{max-width:680px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px #0001}
+h1{font-size:20px;margin:0 0 8px}
+input{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #bbc;border-radius:10px;font-size:16px}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:#2b5fd9;color:#fff;font-size:16px;margin-top:10px}
+button:disabled{background:#99a}
+.opt{display:block;padding:12px;border:1px solid #ccd;border-radius:10px;margin:8px 0;cursor:pointer;line-height:1.35}
+.opt.sel{background:#e3ecff;border-color:#2b5fd9}
+#bar{position:sticky;top:0;background:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:600;box-shadow:0 1px 4px #0002;z-index:5}
+#timer{font-size:22px;background:#e3ecff;border-radius:8px;padding:4px 12px}#timer.low{background:#ffd6d6;color:#b00000}
+.opt.ok{background:#d9f5df;border-color:#1f9d3a}.opt.bad{background:#ffdede;border-color:#c62828}.opt.lock{cursor:default}.fb{margin:10px 0;font-weight:600}.fb.ok{color:#1f7a34}.fb.bad{color:#b00000}
+.warn{background:#fff3cd;border:1px solid #e0b100}.hide{display:none}.small{color:#667;font-size:14px}
+.nav{display:flex;gap:8px}.nav button{background:#667}.nav button.main{background:#2b5fd9}
+</style></head><body>
+<div id="bar" class="hide"><span id="prog"></span><span id="timer"></span></div>
+<div class="w">
+<div id="s-start" class="card">
+ <h1>Тест по тактико-специальной подготовке</h1>
+ <p class="small">30 вопросов, 45 минут, одна попытка. После каждого ответа сразу видно, верно ли ты ответил; изменить ответ нельзя. Не сворачивай страницу, не переключайся на другие приложения и не обновляй её. Первый выход из теста — предупреждение, второй — тест завершится.</p>
+ <input id="fio" placeholder="Фамилия и имя" autocomplete="off">
+ <input id="grp" placeholder="Группа" autocomplete="off">
+ <button id="go">Начать тест</button>
+ <p id="err" class="small" style="color:#c00"></p>
+</div>
+<div id="s-q" class="card hide"></div>
+<div id="s-warn" class="card warn hide"><b>Предупреждение.</b> Ты вышел из теста. Это записано. При втором выходе тест будет завершён.<button id="ok">Продолжить</button></div>
+<div id="s-end" class="card hide"></div>
+</div>
+<script src="questions.js"></script>
+<script>
+const CFG={N:30,MINUTES:45,MAX_EXITS:2,SERVER:"https://script.google.com/macros/s/AKfycbz33-V_ctMrXn2n07ynBQnzoYW2VJs_7YykcFuQgHrC_4Grace5-67ax70mcRMKjVli/exec",
+ QUOTA:{"Тема 1.1. Местность как элемент оперативной обстановки": 4, "Тема 1.3. Чтение топографических карт": 5, "Тема 1.5. Ориентирование на местности по карте и без карты": 4, "Тема 1.6. Системы координат, применяемые в органах внутренних дел": 4, "Тема 1.7. Графические служебные документы, применяемые в ОВД": 4, "Тема 1.8. Гражданская оборона, её роль и место в Российской Федерации": 5, "Тема 1.11. Организация радиационного, химического и биологического наблюдения в ОВД": 4}};
+const $=id=>document.getElementById(id),KEY="tsp2_state_v1";
+let S=null,tick=null,hiddenAt=0;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+function show(id){["s-start","s-q","s-warn","s-end"].forEach(x=>$(x).classList.toggle("hide",x!==id));$("bar").classList.toggle("hide",id!=="s-q"&&id!=="s-warn")}
+async function get(params){
+ if(!CFG.SERVER)return{ok:true};
+ try{const r=await fetch(CFG.SERVER+"?"+new URLSearchParams(params));return await r.json()}catch(e){return{ok:false,net:true}}
+}
+async function post(obj){
+ if(!CFG.SERVER)return null;
+ try{const r=await fetch(CFG.SERVER,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(obj)});return await r.json()}catch(e){return{ok:false,net:true}}
+}
+function build(){
+ let picked=[];
+ for(const [t,n] of Object.entries(CFG.QUOTA)){picked=picked.concat(shuffle(window.BANK.filter(q=>q.t===t)).slice(0,n))}
+ return shuffle(picked).map(q=>({id:q.id,q:q.q,o:shuffle(q.o),ans:""}));
+}
+$("go").onclick=async()=>{
+ const fio=$("fio").value.trim(),grp=$("grp").value.trim();
+ if(fio.length<3||!grp){$("err").textContent="Заполни фамилию, имя и группу";return}
+ $("go").disabled=true;
+ const r=await get({action:"start",fio,grp});
+ if(!r.ok){$("err").textContent=r.net?"Нет связи с сервером, попробуй ещё раз":(r.msg||"Попытка уже использована. Обратись к преподавателю");$("go").disabled=false;return}
+ S={fio,grp,qs:build(),i:0,end:Date.now()+CFG.MINUTES*60000,exits:0,done:false,start:Date.now()};
+ save();render();run();
+};
+function render(){
+ const q=S.qs[S.i];show("s-q");
+ $("prog").textContent="Вопрос "+(S.i+1)+" из "+S.qs.length;
+ const c=$("s-q");c.textContent="";
+ const p=document.createElement("p");const b=document.createElement("b");b.textContent=q.q;p.appendChild(b);c.appendChild(p);
+ const right=window.DEMO_KEY[q.id],answered=!!q.ans;
+ q.o.forEach(o=>{const l=document.createElement("label");let cls="opt";
+  if(answered){cls+=" lock";if(o===right)cls+=" ok";else if(o===q.ans)cls+=" bad"}
+  l.className=cls;l.textContent=o;
+  if(!answered)l.onclick=()=>{q.ans=o;save();render()};
+  c.appendChild(l)});
+ if(answered){const f=document.createElement("div");const ok=q.ans===right;f.className="fb "+(ok?"ok":"bad");
+  f.textContent=ok?"Верно!":"Неверно. Правильный ответ выделен зелёным.";c.appendChild(f);
+  const nav=document.createElement("div");nav.className="nav";
+  const nx=document.createElement("button");nx.className="main";nx.textContent=S.i===S.qs.length-1?"Завершить":"Дальше";
+  nx.onclick=()=>{if(S.i===S.qs.length-1)finish("завершил сам");else{S.i++;save();render()}};
+  nav.appendChild(nx);c.appendChild(nav)}
+}
+function run(){clearInterval(tick);tick=setInterval(()=>{
+ const left=Math.max(0,S.end-Date.now()),m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
+ $("timer").textContent="⏱ "+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");$("timer").classList.toggle("low",left<5*60000);
+ if(left<=0)finish("время вышло")},500)}
+async function finish(reason){
+ if(S.done)return;S.done=true;clearInterval(tick);save();
+ const answers={};S.qs.forEach(q=>answers[q.id]=q.ans);
+ const mins=Math.round((Math.min(Date.now(),S.end)-S.start)/600)/100;
+ show("s-end");$("s-end").innerHTML="<h1>Тест завершён</h1><p class='small'>Причина: "+reason+". Отправляю результат...</p>";
+ let score,grade,total=S.qs.length;
+ if(CFG.SERVER){
+  const r=await post({action:"finish",fio:S.fio,grp:S.grp,answers,minutes:mins,exits:S.exits,reason});
+  if(!r||!r.ok){$("s-end").innerHTML="<h1>Тест завершён</h1><p style='color:#c00'>Результат не отправился. Не закрывай страницу: сделай скриншот и покажи преподавателю.</p>";return}
+  score=r.score;const pc0=score/total;grade=r.grade||(pc0>=0.9?5:pc0>=0.75?4:pc0>=0.6?3:2);
+ }else{score=S.qs.filter(q=>q.ans&&q.ans===window.DEMO_KEY[q.id]).length;const pc=score/total;grade=pc>=0.9?5:pc>=0.75?4:pc>=0.6?3:2}
+ $("s-end").innerHTML="<h1>Тест завершён</h1><p>Твоя оценка: <b style='font-size:1.6em'>"+grade+"</b></p><p class='small'>Причина завершения: "+reason+"."+(CFG.SERVER?" Результат передан преподавателю.":" Это пробная версия: результат никуда не отправляется.")+"</p>";
+ if(!CFG.SERVER){const bt=document.createElement("button");bt.textContent="Пройти заново";bt.onclick=()=>{localStorage.removeItem(KEY);location.reload()};$("s-end").appendChild(bt)}
+}
+function exitEvent(why){
+ if(!S||S.done)return;
+ S.exits++;save();get({action:"exit",fio:S.fio,grp:S.grp,exits:S.exits,why});
+ if(S.exits>=CFG.MAX_EXITS)finish("повторный выход из теста");else show("s-warn");
+}
+$("ok").onclick=()=>render();
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){hiddenAt=Date.now()}
+ else if(hiddenAt&&S&&!S.done){hiddenAt=0;exitEvent("сворачивание")}
+});
+(function(){
+ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+ if(S&&!S.done){
+  if(Date.now()>=S.end){finish("время вышло");return}
+  run();exitEvent("перезагрузка или повторный вход");
+ }else if(S&&S.done&&CFG.SERVER){localStorage.removeItem(KEY);S=null;
+ }else if(S&&S.done){show("s-end");$("s-end").innerHTML="<h1>Попытка уже использована</h1><p class='small'>Обратись к преподавателю.</p>";
+  if(!CFG.SERVER){const bt=document.createElement("button");bt.textContent="Пройти заново (пробная версия)";bt.onclick=()=>{localStorage.removeItem(KEY);location.reload()};$("s-end").appendChild(bt)}}
+})();
+</script></body></html>
